@@ -16,6 +16,7 @@ vim.opt.rtp:prepend(lazypath)
 require('runfile').setup()
 require('translate').setup()
 require('leetcode').setup()
+require('make_targets').setup()
 
 require('lazy').setup({
   'tpope/vim-fugitive',
