@@ -79,6 +79,16 @@ local function run_target(path, name)
   end
 
   local buf = api.nvim_create_buf(true, false)
+  local exited = false
+
+  local function clean_hidden_output()
+    vim.schedule(function()
+      if exited and api.nvim_buf_is_valid(buf) and #vim.fn.win_findbuf(buf) == 0 then
+        api.nvim_buf_delete(buf, { force = true })
+      end
+    end)
+  end
+
   local ok, job = pcall(function()
     if win then
       api.nvim_win_set_buf(win, buf)
@@ -90,6 +100,10 @@ local function run_target(path, name)
       return vim.fn.jobstart({ 'make', '-f', vim.fs.basename(path), '--', name }, {
         cwd = vim.fs.dirname(path),
         term = true,
+        on_exit = function()
+          exited = true
+          clean_hidden_output()
+        end,
       })
     end)
   end)
@@ -106,10 +120,9 @@ local function run_target(path, name)
   end
 
   vim.b[buf].make_target_job = job
-
-  if previous_buf and api.nvim_buf_is_valid(previous_buf) and #vim.fn.win_findbuf(previous_buf) == 0 then
-    api.nvim_buf_delete(previous_buf, { force = true })
-  end
+  vim.bo[buf].bufhidden = 'hide'
+  vim.keymap.set('n', '<leader>w', '<Cmd>close<CR>', { buffer = buf, desc = 'Close Make split' })
+  api.nvim_create_autocmd('BufHidden', { buffer = buf, callback = clean_hidden_output })
 end
 
 local function pick()
